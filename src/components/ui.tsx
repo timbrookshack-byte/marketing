@@ -107,12 +107,36 @@ export function SeverityBadge({ severity, children }: { severity: Severity; chil
   );
 }
 
-export function ChannelDot({ color }: { color: string }) {
+/**
+ * The mark beside a channel's name.
+ *
+ * Only eight categorical hues are validated, and every one is already spoken
+ * for by an advertising platform. A journey, though, is mostly not advertising
+ * -- organic search, direct, email -- and drawing those in the same muted ink
+ * made half the rows look identical.
+ *
+ * A ninth hue is not the answer: generated past the validated set it would not
+ * survive colour blindness. So the second distinction is carried by the shape
+ * instead. A solid dot is a channel that costs money; a ring is one that does
+ * not. That reads without colour at all, which is the point, and the two are
+ * telling apart exactly the thing a budget decision turns on.
+ */
+export function ChannelDot({
+  color,
+  variant = "solid",
+}: {
+  color: string;
+  variant?: "solid" | "ring";
+}) {
   return (
     <span
       aria-hidden
       className="inline-block h-2 w-2 shrink-0 rounded-full"
-      style={{ background: color }}
+      style={
+        variant === "ring"
+          ? { border: `1.5px solid ${color}` }
+          : { background: color }
+      }
     />
   );
 }

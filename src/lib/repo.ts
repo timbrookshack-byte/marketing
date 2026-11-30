@@ -17,6 +17,7 @@ import type {
   Recommendation,
   SalesOrder,
   SyncRun,
+  Touchpoint,
 } from "./types";
 
 /**
@@ -611,6 +612,63 @@ export async function revenueSourceKind(): Promise<ConnectorKind> {
  * different one deliberately — comparing the two is the point of connecting
  * both, and that comparison has to ask for each side by name.
  */
+/**
+ * The stored journeys for the orders in a window.
+ *
+ * One query rather than a query per order: a month of sales is hundreds of
+ * orders, and asking for each one's touchpoints separately is hundreds of
+ * round trips to a database that is now across a network.
+ *
+ * Orders with no stored journey are returned with an empty list rather than
+ * left out, because "we have no journey for this sale" is itself a finding --
+ * it is the difference between a channel having introduced nobody and us not
+ * knowing who it introduced.
+ */
+export async function queryJourneys(
+  range: DateRange,
+  kind?: ConnectorKind,
+): Promise<{ orderId: string; revenue: number; touchpoints: Touchpoint[] }[]> {
+  const from = kind ?? (await revenueSourceKind());
+  const rows = (await getDatabase()
+    .prepare(
+      `SELECT o.id AS order_id, o.revenue AS revenue,
+              t.position, t.occurred_at, t.source, t.medium, t.campaign, t.content,
+              t.term, t.referrer, t.landing_page, t.click_id, t.click_id_type
+         FROM sales_orders o
+         JOIN connections c ON c.id = o.connection_id
+    LEFT JOIN order_touchpoints t ON t.order_id = o.id
+        WHERE c.kind = ? AND date(o.ordered_at) BETWEEN ? AND ?
+        ORDER BY o.ordered_at, t.position`,
+    )
+    .all([from, range.start, range.end])) as Row[];
+
+  const byOrder = new Map<string, { orderId: string; revenue: number; touchpoints: Touchpoint[] }>();
+  for (const row of rows) {
+    const orderId = row.order_id as string;
+    let entry = byOrder.get(orderId);
+    if (!entry) {
+      entry = { orderId, revenue: row.revenue as number, touchpoints: [] };
+      byOrder.set(orderId, entry);
+    }
+    // The LEFT JOIN gives one all-null row for an order with no journey.
+    if (row.position === null || row.position === undefined) continue;
+    entry.touchpoints.push({
+      position: row.position as number,
+      occurredAt: (row.occurred_at as string) ?? null,
+      source: (row.source as string) ?? null,
+      medium: (row.medium as string) ?? null,
+      campaign: (row.campaign as string) ?? null,
+      content: (row.content as string) ?? null,
+      term: (row.term as string) ?? null,
+      referrer: (row.referrer as string) ?? null,
+      landingPage: (row.landing_page as string) ?? null,
+      clickId: (row.click_id as string) ?? null,
+      clickIdType: (row.click_id_type as string) ?? null,
+    });
+  }
+  return [...byOrder.values()];
+}
+
 export async function queryOrders(
   range: DateRange,
   kind?: ConnectorKind,
