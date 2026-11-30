@@ -8,7 +8,7 @@
  *
  * Run with `npm run test:mcp`.
  */
-import { installSqlite } from "../src/lib/sql/node";
+import { useTemporaryDatabase } from "./test-db";
 import { getDatabase } from "../src/lib/sql";
 import { handleBody, handleMessage, PROTOCOL_VERSION } from "../src/lib/mcp/server";
 import { TOOLS } from "../src/lib/mcp/tools";
@@ -44,7 +44,7 @@ async function seed(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  installSqlite();
+  useTemporaryDatabase("mcp");
   await seed();
 
   console.log("\nHandshake\n");

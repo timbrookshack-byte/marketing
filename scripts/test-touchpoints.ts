@@ -8,7 +8,7 @@
  *
  * Run with `npm run test:touchpoints`.
  */
-import { installSqlite } from "../src/lib/sql/node";
+import { useTemporaryDatabase } from "./test-db";
 import { getDatabase } from "../src/lib/sql";
 import { chooseAttributingVisit, journeyTouchpoints } from "../src/lib/connectors/sales";
 import { upsertOrders } from "../src/lib/repo";
@@ -50,7 +50,7 @@ const journey = {
 };
 
 async function main(): Promise<void> {
-  installSqlite();
+  useTemporaryDatabase("touchpoints");
   const db = getDatabase();
 
   console.log("\nExtracting the journey\n");

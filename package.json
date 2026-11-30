@@ -10,7 +10,6 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx scripts/migrate.ts",
     "setup": "npm run db:migrate",
@@ -30,7 +29,9 @@
     "test:scatter": "tsx scripts/test-scatter.tsx",
     "test:touchpoints": "tsx scripts/test-touchpoints.ts",
     "cf:migrate": "tsx scripts/cf-migrate.ts",
-    "test:dates": "tsx scripts/test-dates.ts"
+    "test:dates": "tsx scripts/test-dates.ts",
+    "cf:schema:apply": "tsx scripts/cf-schema-apply.ts",
+    "cf:push": "npm run cf:schema:apply && npm run cf:migrate && npm run cf:deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",

@@ -19,9 +19,8 @@
  *   npm run cf:migrate              apply to the remote database
  *   npm run cf:migrate -- --local   apply to the local wrangler simulator
  */
-import { spawnSync } from "node:child_process";
-
 import { migrationStatements } from "../src/lib/sql/schema";
+import { runWrangler } from "./wrangler";
 
 const DATABASE = "marketing360";
 const local = process.argv.includes("--local");
@@ -34,10 +33,9 @@ let applied = 0;
 let already = 0;
 
 for (const statement of statements) {
-  const result = spawnSync(
-    "npx",
-    ["wrangler", "d1", "execute", DATABASE, target, "--yes", "--command", statement],
-    { encoding: "utf8", shell: process.platform === "win32" },
+  const result = runWrangler(
+    ["d1", "execute", DATABASE, target, "--yes", "--command", statement],
+    { encoding: "utf8" },
   );
 
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;

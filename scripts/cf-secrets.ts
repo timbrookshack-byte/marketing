@@ -13,9 +13,9 @@
  *   npm run cf:secrets           push every secret listed below that .env has
  *   npm run cf:secrets -- NAME   push just one
  */
-import { spawnSync } from "node:child_process";
 
 import { parseEnvFile } from "./doctor-common";
+import { runWrangler } from "./wrangler";
 
 /**
  * What the deployed Worker reads. Deliberately not "everything in .env":
@@ -89,10 +89,9 @@ export function main(argv: string[], envFile = ".env", dryRun = false): number {
       continue;
     }
 
-    const result = spawnSync("npx", ["wrangler", "secret", "put", name], {
+    const result = runWrangler(["secret", "put", name], {
       input: value,
       stdio: ["pipe", "ignore", "inherit"],
-      shell: process.platform === "win32",
     });
 
     if (result.status === 0) {

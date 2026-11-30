@@ -7,7 +7,7 @@
  *
  * Run with `npm run test:proposals`.
  */
-import { installSqlite } from "../src/lib/sql/node";
+import { useTemporaryDatabase } from "./test-db";
 import { getDatabase } from "../src/lib/sql";
 import { approve, getProposal, listProposals, propose, reject, setCaps, expireStale } from "../src/lib/control/proposals";
 import { nowISO } from "../src/lib/util";
@@ -50,7 +50,7 @@ async function seed(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  installSqlite();
+  useTemporaryDatabase("proposals");
   await seed();
 
   console.log("\nProposing\n");

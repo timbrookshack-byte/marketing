@@ -1,7 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem  Pulls the latest changes and rebuilds. Run this when told there is an
-rem  update; the portal itself does not need it day to day.
+rem  LOCAL ONLY. Pulls the latest changes and rebuilds this machine's copy.
+rem
+rem  This does NOT touch the live site. Nothing here reaches
+rem  shack360marketing.app, so the deployed portal carries on running whatever
+rem  version was last deployed. To put a change live, run deploy-portal.cmd.
 rem ---------------------------------------------------------------------------
 setlocal
 cd /d "%~dp0"
@@ -24,7 +27,9 @@ echo Rebuilding...
 call npm run build || goto :failed
 
 echo.
-echo Up to date. Close this window and run start-portal to open the portal.
+echo Up to date on THIS MACHINE. Close this window and run start-portal.
+echo.
+echo The live site is unchanged. To deploy, run deploy-portal.cmd.
 echo.
 pause
 goto :eof
