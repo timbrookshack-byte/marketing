@@ -14,6 +14,10 @@ import {
   Th,
 } from "@/components/ui";
 
+import { RangePicker } from "@/components/range-picker";
+import { loadSettings } from "@/lib/analytics";
+import { daysBetween, rangeFromParams } from "@/lib/dates";
+
 export const dynamic = "force-dynamic";
 
 const METHOD_LABEL: Record<string, string> = {
@@ -30,8 +34,15 @@ const METHOD_NOTE: Record<string, string> = {
   unattributed: "No click id, no campaign tag. Organic, direct, email — or paid traffic whose tracking broke.",
 };
 
-export default async function SalesPage() {
-  const snapshot = await buildSnapshot(30);
+export default async function SalesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string; from?: string; to?: string }>;
+}) {
+  const params = await searchParams;
+  const { timezone } = await loadSettings();
+  const { range, preset } = rangeFromParams(params, timezone);
+  const snapshot = await buildSnapshot(daysBetween(range), range);
 
   if (snapshot.attribution.length === 0) {
     return (
@@ -101,12 +112,15 @@ export default async function SalesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight">Sales and attribution</h1>
-        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-          {formatNumber(attribution.length)} orders in {snapshot.windowDays} days · this is the side of
-          the ledger the ad networks cannot see.
-        </p>
+      <div className="flex flex-col gap-3">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight">Sales and attribution</h1>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+            {formatNumber(attribution.length)} orders in {snapshot.windowDays} days · this is the
+            side of the ledger the ad networks cannot see.
+          </p>
+        </div>
+        <RangePicker preset={preset} start={snapshot.range.start} end={snapshot.range.end} />
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -8,6 +8,7 @@
  * Run with `npm run test:dates`.
  */
 import { daysBetween, rangeFor, rangeFromParams, todayIn } from "../src/lib/dates";
+import { trailingWindow } from "../src/lib/util";
 
 let passed = 0;
 let failed = 0;
@@ -102,9 +103,11 @@ check("the 31st is still this month", rangeFor("this_month", BNE, lastDay), {
 
 console.log("\nTrailing windows are inclusive of both ends\n");
 
-check("last 7 days means 7 days", rangeFor("last_7", BNE, friday), {
-  start: "2026-11-21",
-  end: "2026-11-27",
+// Ends yesterday: today is a part-day and would drag every rate down by an
+// amount that depends on the hour someone looks.
+check("last 7 days means 7 whole days, ending yesterday", rangeFor("last_7", BNE, friday), {
+  start: "2026-11-20",
+  end: "2026-11-26",
 });
 check("counted as 7", daysBetween(rangeFor("last_7", BNE, friday)), 7);
 check("last 30 counted as 30", daysBetween(rangeFor("last_30", BNE, friday)), 30);
@@ -143,6 +146,34 @@ console.log("\nAn unknown timezone must not break the page\n");
 check(
   "it falls back to UTC rather than throwing",
   todayIn("Not/AZone", friday),
+  "2026-11-27",
+);
+
+console.log("\nThe presets agree with the window the portal already used\n");
+
+/*
+ * These two definitions of "the last N days" once disagreed by a day, which
+ * is how the overview and the channels page came to report different spend
+ * for what both called 30 days. Nothing stops them drifting apart again
+ * except this.
+ */
+for (const [preset, days] of [["last_7", 7], ["last_30", 30], ["last_90", 90]] as const) {
+  const today = todayIn(BNE, friday);
+  check(
+    `${preset} matches trailingWindow(${days})`,
+    rangeFor(preset, BNE, friday),
+    trailingWindow(days, today),
+  );
+}
+
+check(
+  "a trailing window ends yesterday, because today is a part-day",
+  rangeFor("last_7", BNE, friday).end,
+  "2026-11-26",
+);
+check(
+  "a named calendar period does include today",
+  rangeFor("this_month", BNE, friday).end,
   "2026-11-27",
 );
 

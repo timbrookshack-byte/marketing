@@ -4,10 +4,21 @@ import { formatCompactCurrency, formatNumber, formatPercent, formatPercentFixed 
 import { EfficiencyScatter, Sparkline, TimeSeriesChart } from "@/components/charts";
 import { Card, ChannelDot, EmptyState, Money, PrimaryLink, TableWrap, Td, Th } from "@/components/ui";
 
+import { RangePicker } from "@/components/range-picker";
+import { loadSettings } from "@/lib/analytics";
+import { daysBetween, rangeFromParams } from "@/lib/dates";
+
 export const dynamic = "force-dynamic";
 
-export default async function ChannelsPage() {
-  const snapshot = await buildSnapshot(30);
+export default async function ChannelsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string; from?: string; to?: string }>;
+}) {
+  const params = await searchParams;
+  const { timezone } = await loadSettings();
+  const { range, preset } = rangeFromParams(params, timezone);
+  const snapshot = await buildSnapshot(daysBetween(range), range);
 
   if (snapshot.isEmpty) {
     return (
@@ -39,11 +50,15 @@ export default async function ChannelsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight">Channels</h1>
-        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-          Every network on the same definitions, {snapshot.windowDays} days to {snapshot.range.end}.
-        </p>
+      <div className="flex flex-col gap-3">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight">Channels</h1>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+            Every network on the same definitions, {snapshot.windowDays} days to{" "}
+            {snapshot.range.end}.
+          </p>
+        </div>
+        <RangePicker preset={preset} start={snapshot.range.start} end={snapshot.range.end} />
       </div>
 
       <Card

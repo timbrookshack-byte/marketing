@@ -109,14 +109,33 @@ export function rangeFor(preset: RangePreset, timezone: string, now = new Date()
       const lastMonthDay = shiftDays(startOfMonth(today), -1);
       return { start: startOfMonth(lastMonthDay), end: endOfMonth(lastMonthDay) };
     }
-    case "last_7":
-      return { start: shiftDays(today, -6), end: today };
-    case "last_90":
-      return { start: shiftDays(today, -89), end: today };
+    /*
+     * Trailing windows end yesterday, not today.
+     *
+     * Today is a part-day: the spend has happened and the orders it will
+     * produce have not, so including it drags every rate down by an amount
+     * that depends on the hour someone happens to look. A named calendar
+     * period means what it says and does include today -- "this month" that
+     * stopped yesterday would be wrong -- but "the last 30 days" is a
+     * comparison window, and a comparison window wants whole days.
+     *
+     * This also matches what the portal did before these presets existed, so
+     * the same label means the same thing on every page.
+     */
+    case "last_7": {
+      const end = shiftDays(today, -1);
+      return { start: shiftDays(end, -6), end };
+    }
+    case "last_90": {
+      const end = shiftDays(today, -1);
+      return { start: shiftDays(end, -89), end };
+    }
     case "last_30":
     case "custom":
-    default:
-      return { start: shiftDays(today, -29), end: today };
+    default: {
+      const end = shiftDays(today, -1);
+      return { start: shiftDays(end, -29), end };
+    }
   }
 }
 
