@@ -32,7 +32,8 @@
     "test:dates": "tsx scripts/test-dates.ts",
     "cf:schema:apply": "tsx scripts/cf-schema-apply.ts",
     "cf:push": "npm run cf:schema:apply && npm run cf:migrate && npm run cf:deploy",
-    "test:journeys": "tsx scripts/test-journeys.ts"
+    "test:journeys": "tsx scripts/test-journeys.ts",
+    "test:wording": "tsx scripts/test-wording.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",

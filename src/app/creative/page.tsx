@@ -1,16 +1,37 @@
 import { buildSnapshot } from "@/lib/analytics";
 import { adsConnectors, channelColor, platformLabel } from "@/lib/connectors/registry";
-import { listCreativeBriefs } from "@/lib/repo";
+import { listAds, listCampaigns, listCreativeBriefs } from "@/lib/repo";
+import { findWording, isCustomerFacing } from "@/lib/analytics/wording";
 import { isAiConfigured } from "@/lib/ai/client";
-import { formatCompactCurrency, formatPercent, formatPercentFixed, safeDiv } from "@/lib/util";
+import { formatCompactCurrency, formatNumber, formatPercent, formatPercentFixed, safeDiv } from "@/lib/util";
 import { Card, ChannelDot, Money, TableWrap, Td, Th } from "@/components/ui";
 import { CreativeWorkshopForm } from "./workshop";
 
 export const dynamic = "force-dynamic";
 
-export default async function CreativePage() {
+export default async function CreativePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ wording?: string }>;
+}) {
+  const { wording = "" } = await searchParams;
   const snapshot = await buildSnapshot(30);
   const briefs = await listCreativeBriefs(10);
+
+  /*
+   * The wording audit reads every ad, not only the ones with enough
+   * impressions to rank, because an ad that is paused today gets resumed and
+   * an ad with no spend this month still carries last month's promotion.
+   */
+  const allAds = wording.trim() ? await listAds() : [];
+  const campaignNames = new Map((await listCampaigns()).map((c) => [c.id, c.name]));
+  const spendByAd = new Map(snapshot.ads.map((item) => [item.ad.id, item.totals.spend]));
+  const matches = findWording(allAds, wording).sort((a, b) => {
+    // Live and customer-facing first: that is the row costing money right now.
+    const score = (m: typeof a) =>
+      (m.ad.status === "active" ? 2 : 0) + (isCustomerFacing(m) ? 1 : 0);
+    return score(b) - score(a) || (spendByAd.get(b.ad.id) ?? 0) - (spendByAd.get(a.ad.id) ?? 0);
+  });
 
   // Rank creative on engagement relative to the campaign it sits in, because a
   // 1% CTR is excellent on one channel and poor on another.
@@ -47,6 +68,126 @@ export default async function CreativePage() {
           <AdTable rows={leaders} currency={snapshot.settings.currency} tone="good" />
         </Card>
       </div>
+
+      <Card
+        title="Wording check"
+        subtitle="Find a phrase anywhere in your ad copy — a promotion that has ended, a claim that has to go, an offer that expired. Searches every ad, including paused ones, because those come back."
+      >
+        <form method="GET" className="flex flex-wrap items-end gap-2">
+          <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-[12px] text-[var(--text-secondary)]">
+            Phrase
+            <input
+              type="text"
+              name="wording"
+              defaultValue={wording}
+              placeholder="Black Friday"
+              className="rounded-lg border px-2.5 py-1.5 text-[13px] hairline"
+            />
+          </label>
+          <button
+            type="submit"
+            className="rounded-lg border bg-[var(--text-primary)] px-3 py-1.5 text-[13px] text-[var(--surface-1)] transition-opacity hover:opacity-90 hairline"
+          >
+            Search copy
+          </button>
+        </form>
+
+        {wording.trim() ? (
+          matches.length === 0 ? (
+            <p className="mt-4 text-[13px] text-[var(--text-secondary)]">
+              No ad mentions &ldquo;{wording}&rdquo;. That covers the ad name, headline and body of
+              every ad the portal has synced — run a sync first if ads have changed at the platform
+              today.
+            </p>
+          ) : (
+            <>
+              <p className="mt-4 text-[13px] text-[var(--text-secondary)]">
+                {formatNumber(matches.length)} ad{matches.length === 1 ? "" : "s"} mention{" "}
+                &ldquo;{wording}&rdquo;.{" "}
+                {formatNumber(matches.filter((m) => m.ad.status === "active" && isCustomerFacing(m)).length)}{" "}
+                are live and a customer can read it.
+              </p>
+              <div className="mt-3">
+                <TableWrap>
+                  <table className="w-full min-w-[720px] border-collapse">
+                    <thead>
+                      <tr className="border-b hairline">
+                        <Th>Ad</Th>
+                        <Th>Campaign</Th>
+                        <Th>Where</Th>
+                        <Th>Status</Th>
+                        <Th align="right">Spend 30d</Th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {matches.slice(0, 60).map((match) => (
+                        <tr key={match.ad.id} className="border-b last:border-0 hairline">
+                          <Td>
+                            <div className="font-medium">{match.ad.name}</div>
+                            <div className="mt-0.5 max-w-[42ch] truncate text-[12px] text-[var(--text-secondary)]">
+                              {match.excerpt}
+                            </div>
+                          </Td>
+                          <Td>
+                            <span className="text-[12px] text-[var(--text-secondary)]">
+                              {campaignNames.get(match.ad.campaignId) ?? "—"}
+                            </span>
+                          </Td>
+                          <Td>
+                            <span className="text-[12px]">
+                              {isCustomerFacing(match) ? (
+                                <span title="A buyer reads this.">{match.fields.join(", ")}</span>
+                              ) : (
+                                <span
+                                  className="text-[var(--text-muted)]"
+                                  title="Internal label only — no customer sees it."
+                                >
+                                  {match.fields.join(", ")}
+                                </span>
+                              )}
+                            </span>
+                          </Td>
+                          <Td>
+                            <span
+                              className="text-[12px]"
+                              style={{
+                                color:
+                                  match.ad.status === "active"
+                                    ? "var(--text-primary)"
+                                    : "var(--text-muted)",
+                              }}
+                            >
+                              {match.ad.status}
+                            </span>
+                          </Td>
+                          <Td align="right">
+                            <Money
+                              value={spendByAd.get(match.ad.id) ?? 0}
+                              currency={snapshot.settings.currency}
+                            />
+                          </Td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableWrap>
+              </div>
+              {matches.length > 60 ? (
+                <p className="mt-2 text-[12px] text-[var(--text-muted)]">
+                  Showing the first 60 of {formatNumber(matches.length)}, live ones first.
+                </p>
+              ) : null}
+              <p className="mt-3 max-w-[80ch] text-[12px] text-[var(--text-muted)]">
+                A creative&rsquo;s text cannot be edited once it exists on Meta. Changing it means a
+                new creative, which restarts the learning phase and discards that ad&rsquo;s likes,
+                comments and shares. For a promotion that has ended, pausing the ad and launching a
+                replacement is usually cheaper than rewriting a creative that was built around a
+                different offer.
+              </p>
+            </>
+          )
+        ) : null}
+      </Card>
 
       <Card
         title="Workshop new ads"
